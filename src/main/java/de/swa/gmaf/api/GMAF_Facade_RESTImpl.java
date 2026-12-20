@@ -16,11 +16,8 @@ import jakarta.jws.WebMethod;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import jakarta.ws.rs.core.StreamingOutput;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.OutputStream;
 import java.util.*;
 
 /**
@@ -114,7 +111,7 @@ public class GMAF_Facade_RESTImpl {
 	@Path("/preview/{auth-token}/{id}")
 	@Produces("image/*")
 	@WebMethod
-	public Response getImage(@PathParam("auth-token") String auth_token, @PathParam("id") String mmfg_id) {
+	public Response getImage(@PathParam("auth-token") String auth_token, @PathParam("id") String mmfg_id, @HeaderParam("Range") String range) {
 		System.out.println("preview " + mmfg_id);
 		MMFGCollection coll = MMFGCollection.getInstance(auth_token);
 		UUID id = UUID.fromString(mmfg_id);
@@ -131,26 +128,7 @@ public class GMAF_Facade_RESTImpl {
 		} catch (Error ex) {
 			ex.printStackTrace();
 		}
-		//System.out.println("--> " + type);
-		StreamingOutput stream = output -> {
-			try (FileInputStream fis = new FileInputStream(file)) {
-				byte[] buffer = new byte[8192];
-				int bytesRead;
-				while ((bytesRead = fis.read(buffer)) != -1) {
-					output.write(buffer, 0, bytesRead);
-				}
-				output.flush();
-			} catch (java.io.IOException e) {
-				System.err.println("Client disconnected during preview: " + e.getMessage());
-				throw e;
-			}
-		};
-		Response res = Response.ok(stream)
-				.type(type)
-				.header("Content-Length", file.length())
-				.build();
-		//System.out.println("---> " + res.getHeaderString("contentType"));
-		return res;
+		return FileResponses.serve(file, type, range).build();
 	}
 
 	/**
@@ -174,7 +152,7 @@ public class GMAF_Facade_RESTImpl {
 	@Path("/download/{auth-token}/{id}")
 	@Produces("application/octet-stream")
 	@WebMethod
-	public Response downloadAsset(@PathParam("auth-token") String auth_token, @PathParam("id") String mmfg_id) {
+	public Response downloadAsset(@PathParam("auth-token") String auth_token, @PathParam("id") String mmfg_id, @HeaderParam("Range") String range) {
 		System.out.println("download " + mmfg_id);
 		MMFGCollection coll = MMFGCollection.getInstance(auth_token);
 		UUID id = UUID.fromString(mmfg_id);
@@ -191,27 +169,9 @@ public class GMAF_Facade_RESTImpl {
 		} catch (Error ex) {
 			ex.printStackTrace();
 		}
-		System.out.println("--> " + type);
-		StreamingOutput stream = output -> {
-			try (FileInputStream fis = new FileInputStream(file)) {
-				byte[] buffer = new byte[8192];
-				int bytesRead;
-				while ((bytesRead = fis.read(buffer)) != -1) {
-					output.write(buffer, 0, bytesRead);
-				}
-				output.flush();
-			} catch (java.io.IOException e) {
-				System.err.println("Client disconnected during download: " + e.getMessage());
-				throw e;
-			}
-		};
-		Response res = Response.ok(stream)
-				.type(type)
-				.header("Content-Length", file.length())
+		return FileResponses.serve(file, type, range)
 				.header("Content-Disposition", "attachment; filename=\"" + file.getName() + "\"")
 				.build();
-		System.out.println("---> " + res.getHeaderString("contentType"));
-		return res;
 	}
 
 
